@@ -1,0 +1,29 @@
+# Alternative to Docker: run the agent directly with systemd.
+#   sudo cp server_tracker_agent.py /usr/local/bin/
+#   sudo cp server-tracker-agent.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now server-tracker-agent
+[Unit]
+Description=Server Tracker agent (resource + Docker status for the ESP32 tracker)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -u /usr/local/bin/server_tracker_agent.py
+Environment=AGENT_PORT=9876
+Environment=AGENT_TOKEN=
+# 1 = allow start/stop/restart from the device (needs AGENT_TOKEN)
+Environment=AGENT_ALLOW_CONTROL=0
+Environment=AGENT_DISKS=/
+DynamicUser=yes
+# Needed to read the Docker socket; remove if Docker is not installed.
+SupplementaryGroups=docker
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

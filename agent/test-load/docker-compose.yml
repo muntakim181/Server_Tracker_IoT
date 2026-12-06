@@ -1,0 +1,49 @@
+# Test containers for the Server Tracker. Start / stop:
+#   docker compose -p tracker-test up -d
+#   docker compose -p tracker-test down
+# Shows up on the device as: CPU and RAM going up, plus one container in each state.
+services:
+  cpu-burner:            # ~6 cores busy -> CPU bar rises, container shows high CPU %
+    image: alpine:3.20
+    command: sh -c 'for i in 1 2 3 4 5 6; do (while :; do :; done) & done; wait'
+    cpus: 6
+
+  memory-hog:            # holds 1.5 GB -> RAM bar rises
+    image: server-tracker-agent:1.0.0
+    command: python -c "import time; b = b'x' * (1500 * 1024 * 1024); time.sleep(10**9)"
+    healthcheck:
+      disable: true      # the image's own check is for the agent
+
+  limited-app:           # small load with a 256 MB memory limit -> details show "/256M"
+    image: alpine:3.20
+    command: sh -c 'while :; do head -c 5000000 /dev/urandom | md5sum >/dev/null; sleep 1; done'
+    mem_limit: 256m
+
+  healthy-web:           # passing health check -> "Running, healthy"
+    image: alpine:3.20
+    command: sleep infinity
+    healthcheck:
+      test: ["CMD", "true"]
+      interval: 5s
+
+  unhealthy-api:         # failing health check -> "Running, UNHEALTHY", needs attention
+    image: alpine:3.20
+    command: sleep infinity
+    healthcheck:
+      test: ["CMD", "false"]
+      interval: 5s
+      retries: 2
+
+  crash-loop:            # exits every time and restarts -> "restart", needs attention
+    image: alpine:3.20
+    command: sh -c 'sleep 2; exit 1'
+    restart: always
+
+  crashed-job:           # exited with an error just now -> "exit 3", needs attention
+    image: alpine:3.20
+    command: sh -c 'sleep 1; exit 3'
+    restart: "no"
+
+  paused-worker:         # paused after start (see below) -> "paused"
+    image: alpine:3.20
+    command: sleep infinity

@@ -1,0 +1,15 @@
+# Adds NVIDIA GPU stats. Use together with the main file:
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+# Needs the NVIDIA driver and the NVIDIA Container Toolkit on the host.
+# "utility" only gives the container nvidia-smi (monitoring), not CUDA.
+services:
+  server-tracker-agent:
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

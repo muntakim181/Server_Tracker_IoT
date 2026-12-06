@@ -1,0 +1,42 @@
+# Run on every server you want to see on the tracker:
+#   docker compose up -d --build
+# Then add <server-ip>:9876 on the device.
+# NVIDIA GPU server (needs the NVIDIA Container Toolkit):
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+# AMD GPUs (amdgpu driver) are read from /sys and need nothing extra.
+services:
+  server-tracker-agent:
+    build: .
+    image: server-tracker-agent:1.2.0
+    container_name: server-tracker-agent
+    restart: unless-stopped
+    # Host networking: the agent sees the host's network counters and listens
+    # directly on the host's port.
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      AGENT_PORT: "9876"
+      # Optional shared secret. If set, enter the same token for this server on
+      # the device (Edit server > Token).
+      AGENT_TOKEN: ""
+      # "1" lets the device start/stop/restart containers. Only works when
+      # AGENT_TOKEN is set too (the device must send the token).
+      AGENT_ALLOW_CONTROL: "0"
+      # Host paths whose disk usage is shown (comma separated), e.g. "/,/mnt/data"
+      AGENT_DISKS: "/"
+      AGENT_INTERVAL: "3"
+      # GPU stats: "auto" (show them if a GPU is found) or "off"
+      AGENT_GPU: "auto"
+      HOST_PROC: /host/proc
+      HOST_ROOT: /host/root
+    volumes:
+      # The agent only reads from Docker, unless AGENT_ALLOW_CONTROL is on.
+      # (":ro" doesn't limit the Docker API itself.) Access to the Docker
+      # socket is powerful: keep this port on your LAN and use a token.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc:/host/proc:ro
+      # Read-only host root: disk usage, host name and OS name.
+      - /:/host/root:ro
